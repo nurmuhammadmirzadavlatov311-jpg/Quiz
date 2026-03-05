@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Quiz System</title>
+
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
+<style>
+
+:root{
+--bg:#0f172a;
+--glass:rgba(255,255,255,0.1);
+--accent:#38bdf8;
+--secondary:#818cf8;
+--danger:#ef4444;
+}
+
+*{
+margin:0;
+padding:0;
+box-sizing:border-box;
+font-family:Segoe UI;
+}
+
+body{
+background:radial-gradient(circle,#1e293b,#0f172a);
+color:white;
+display:flex;
+justify-content:center;
+align-items:center;
+min-height:100vh;
+padding:20px;
+}
+
+.card{
+background:var(--glass);
+backdrop-filter:blur(15px);
+border-radius:20px;
+padding:25px;
+width:100%;
+max-width:550px;
+}
+
+.hidden{display:none;}
+
+input,textarea,select{
+width:100%;
+padding:10px;
+margin:5px 0;
+border-radius:8px;
+border:none;
+background:#00000040;
+color:white;
+}
+
+button{
+width:100%;
+padding:10px;
+margin-top:10px;
+border:none;
+border-radius:8px;
+background:var(--accent);
+font-weight:bold;
+cursor:pointer;
+}
+
+.btn-secondary{background:var(--secondary);}
+.btn-danger{background:var(--danger);}
+.btn-outline{
+background:transparent;
+border:1px solid white;
+color:white;
+}
+
+.user-list-item{
+background:#ffffff10;
+padding:8px;
+margin:5px 0;
+border-radius:8px;
+display:flex;
+justify-content:space-between;
+}
+
+.subject-grid{
+display:grid;
+grid-template-columns:1fr 1fr;
+gap:10px;
+}
+
+.option{
+background:#ffffff10;
+padding:10px;
+margin:5px 0;
+border-radius:8px;
+cursor:pointer;
+}
+
+</style>
+</head>
+
+<body>
+
+<!-- LOGIN -->
+
+<div id="login" class="card">
+<h2>Tizimga kirish</h2>
+<input id="loginUser" placeholder="Login">
+<input id="loginPass" type="password" placeholder="Parol">
+<button onclick="login()">Kirish</button>
+</div>
+
+<!-- ADMIN PANEL -->
+
+<div id="adminPanel" class="card hidden">
+<h2>Admin panel</h2>
+
+<button class="btn-secondary" onclick="show('addUser')">Foydalanuvchi qo'shish</button>
+
+<button class="btn-secondary" onclick="show('addQuiz')">Savol qo'shish</button>
+
+<button class="btn-secondary" onclick="showResults()">Natijalar</button>
+
+<button class="btn-secondary" onclick="downloadExcel()">Excel yuklab olish</button>
+
+<button class="btn-danger" onclick="logout()">Chiqish</button>
+
+</div>
+
+<!-- USER CREATE -->
+
+<div id="addUser" class="card hidden">
+
+<h2>Foydalanuvchi yaratish</h2>
+
+<input id="newUser" placeholder="Login">
+
+<input id="newPass" placeholder="Parol">
+
+<button onclick="createUser()">Saqlash</button>
+
+<div id="userList"></div>
+
+<button class="btn-outline" onclick="show('adminPanel')">Orqaga</button>
+
+</div>
+
+<!-- ADD QUIZ -->
+
+<div id="addQuiz" class="card hidden">
+
+<h2>Savol qo'shish</h2>
+
+<input id="subject" placeholder="Fan">
+
+<textarea id="question" placeholder="Savol"></textarea>
+
+<input class="opt" placeholder="A">
+
+<input class="opt" placeholder="B">
+
+<input class="opt" placeholder="C">
+
+<input class="opt" placeholder="D">
+
+<select id="correct">
+<option value="0">A</option>
+<option value="1">B</option>
+<option value="2">C</option>
+<option value="3">D</option>
+</select>
+
+<button onclick="saveQuiz()">Saqlash</button>
+
+<button class="btn-outline" onclick="show('adminPanel')">Orqaga</button>
+
+</div>
+
+<!-- USER PANEL -->
+
+<div id="userPanel" class="card hidden">
+
+<h2 id="welcome"></h2>
+
+<div id="subjects" class="subject-grid"></div>
+
+<button class="btn-danger" onclick="logout()">Chiqish</button>
+
+</div>
+
+<!-- QUIZ -->
+
+<div id="quiz" class="card hidden">
+
+<h2 id="quizSub"></h2>
+
+<p id="progress"></p>
+
+<h3 id="qText"></h3>
+
+<div id="opts"></div>
+
+<button id="nextBtn" onclick="next()" disabled>Keyingi</button>
+
+</div>
+
+<!-- RESULT -->
+
+<div id="result" class="card hidden">
+
+<h2>Natija</h2>
+
+<h1 id="score"></h1>
+
+<button onclick="show('userPanel')">Orqaga</button>
+
+</div>
+
+<!-- RESULTS -->
+
+<div id="results" class="card hidden">
+
+<h2>Natijalar</h2>
+
+<div id="resultsList"></div>
+
+<button class="btn-outline" onclick="show('adminPanel')">Orqaga</button>
+
+</div>
+
+<script>
+
+const ADMIN_LOGIN="Admin211"
+const ADMIN_PASS="Admin211"
+
+let users=JSON.parse(localStorage.getItem("users"))||[]
+let quiz=JSON.parse(localStorage.getItem("quiz"))||{}
+let results=JSON.parse(localStorage.getItem("results"))||[]
+
+let currentUser=""
+
+function login(){
+
+let u=document.getElementById("loginUser").value
+let p=document.getElementById("loginPass").value
+
+if(u===ADMIN_LOGIN&&p===ADMIN_PASS){
+
+show("adminPanel")
+return
+
+}
+
+let f=users.find(x=>x.login===u&&x.pass===p)
+
+if(f){
+
+currentUser=u
+
+document.getElementById("welcome").innerText="Xush kelibsiz "+u
+
+renderSubjects()
+
+show("userPanel")
+
+}else alert("Login xato")
+
+}
+
+function createUser(){
+
+let u=document.getElementById("newUser").value
+let p=document.getElementById("newPass").value
+
+users.push({login:u,pass:p})
+
+localStorage.setItem("users",JSON.stringify(users))
+
+renderUsers()
+
+}
+
+function renderUsers(){
+
+let d=document.getElementById("userList")
+
+d.innerHTML=users.map(x=>`<div class="user-list-item">${x.login} <small>${x.pass}</small></div>`).join("")
+
+}
+
+function saveQuiz(){
+
+let s=document.getElementById("subject").value
+let q=document.getElementById("question").value
+let opts=[...document.querySelectorAll(".opt")].map(x=>x.value)
+let c=parseInt(document.getElementById("correct").value)
+
+if(!quiz[s])quiz[s]=[]
+
+quiz[s].push({q:q,a:opts,c:c})
+
+localStorage.setItem("quiz",JSON.stringify(quiz))
+
+alert("Saqlandi")
+
+}
+
+function renderSubjects(){
+
+let d=document.getElementById("subjects")
+
+d.innerHTML=""
+
+Object.keys(quiz).forEach(s=>{
+
+let b=document.createElement("button")
+
+b.innerText=s
+
+b.className="btn-secondary"
+
+b.onclick=()=>startQuiz(s)
+
+d.appendChild(b)
+
+})
+
+}
+
+let sub="",i=0,score=0,sel=null
+
+function startQuiz(s){
+
+sub=s
+i=0
+score=0
+
+show("quiz")
+
+load()
+
+}
+
+function load(){
+
+let q=quiz[sub][i]
+
+document.getElementById("quizSub").innerText=sub
+document.getElementById("progress").innerText=(i+1)+" / "+quiz[sub].length
+document.getElementById("qText").innerText=q.q
+
+let d=document.getElementById("opts")
+
+d.innerHTML=""
+
+q.a.forEach((o,index)=>{
+
+let div=document.createElement("div")
+
+div.className="option"
+
+div.innerText=o
+
+div.onclick=()=>{
+
+sel=index
+
+document.getElementById("nextBtn").disabled=false
+
+}
+
+d.appendChild(div)
+
+})
+
+}
+
+function next(){
+
+if(sel===quiz[sub][i].c)score++
+
+i++
+
+if(i<quiz[sub].length){
+
+document.getElementById("nextBtn").disabled=true
+
+load()
+
+}else{
+
+results.push({user:currentUser,sub:sub,score:score,total:quiz[sub].length})
+
+localStorage.setItem("results",JSON.stringify(results))
+
+document.getElementById("score").innerText=score+" / "+quiz[sub].length
+
+show("result")
+
+}
+
+}
+
+function showResults(){
+
+let d=document.getElementById("resultsList")
+
+d.innerHTML=results.map(r=>`<div class="user-list-item">${r.user} | ${r.sub} <b>${r.score}/${r.total}</b></div>`).join("")
+
+show("results")
+
+}
+
+function downloadExcel(){
+
+if(results.length===0){
+
+alert("Natijalar yo'q")
+
+return
+
+}
+
+let data=results.map(r=>({
+Foydalanuvchi:r.user,
+Fan:r.sub,
+Ball:r.score,
+Jami:r.total
+}))
+
+let ws=XLSX.utils.json_to_sheet(data)
+
+let wb=XLSX.utils.book_new()
+
+XLSX.utils.book_append_sheet(wb,ws,"Natijalar")
+
+XLSX.writeFile(wb,"test_natijalari.xlsx")
+
+}
+
+function show(id){
+
+document.querySelectorAll(".card").forEach(c=>c.classList.add("hidden"))
+
+document.getElementById(id).classList.remove("hidden")
+
+if(id==="addUser")renderUsers()
+
+}
+
+function logout(){
+
+location.reload()
+
+}
+
+</script>
+
+</body>
+</html>
